@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Select Seats - Movie Magic{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="page-title animate-in">{{ movie.title }}</h1>
+        <p class="page-subtitle animate-in animate-in-1">
+            <span class="badge badge-cinema badge-gold me-2">{{ movie.genre }}</span>
+            <span class="badge badge-cinema badge-accent me-2">{{ movie.city }}</span>
+            <span class="badge bg-secondary">{{ movie.rating }}</span>
+        </p>
+        <a href="{{ url_for('movies') }}" class="btn btn-cinema btn-outline-gold mt-2 animate-in animate-in-2">
+            <i class="bi bi-arrow-left me-2"></i>Back to Movies
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card cinema-card animate-in">
+            <div class="card-body">
+                <h3 class="card-title mb-4">Select Showtime & Seats</h3>
+                
+                <div class="mb-4">
+                    <label class="form-label"><strong>Select Date</strong></label>
+                    <input type="date" id="booking-date" class="form-control form-cinema" required>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label"><strong>Select Showtime</strong></label>
+                    <div class="btn-group w-100 flex-wrap" role="group">
+                        {% for showtime in movie.showtimes %}
+                        <input type="radio" class="btn-check" name="showtime" id="time-{{ loop.index }}" value="{{ showtime }}" required>
+                        <label class="btn btn-outline-gold" for="time-{{ loop.index }}">{{ showtime }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="screen-cinema">SCREEN</div>
+
+                <div class="seat-map" id="seat-map"></div>
+
+                <div class="d-flex justify-content-center gap-4 mt-4 flex-wrap">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="seat available" style="pointer-events: none;"></div>
+                        <span class="text-muted small">Available</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="seat selected" style="pointer-events: none;"></div>
+                        <span class="text-muted small">Selected</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="seat occupied" style="pointer-events: none;"></div>
+                        <span class="text-muted small">Occupied</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card cinema-card sticky-top animate-in animate-in-2" style="top: 100px;">
+            <div class="card-body">
+                <h4 class="card-title mb-4">Booking Summary</h4>
+                <div class="payment-summary-row"><span>Movie</span><span>{{ movie.title }}</span></div>
+                <div class="payment-summary-row"><span>Date</span><span id="summary-date">-</span></div>
+                <div class="payment-summary-row"><span>Time</span><span id="summary-time">-</span></div>
+                <div class="payment-summary-row"><span>Seats</span></div>
+                <div id="selected-seats" class="mb-3 text-muted small">No seats selected</div>
+                <div class="payment-summary-row total">
+                    <span>Total</span>
+                    <span>$<span id="total-price">0</span></span>
+                </div>
+                <button id="book-btn" class="btn btn-cinema btn-gold w-100 mt-3" disabled style="font-size: 1.1rem; padding: 1rem; font-weight: 700;">
+                    <i class="bi bi-credit-card-2-front me-2"></i>Proceed to Payment Gateway
+                </button>
+                <p class="text-center text-muted small mt-2 mb-0">
+                    <i class="bi bi-shield-check me-1"></i>Secure & Encrypted Payment
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const movieData = {{ movie | tojson }};
+    const movieId = movieData.movie_id;
+    const availableSeats = movieData.available_seats || [];
+    const totalSeats = movieData.total_seats || 100;
+    
+    let selectedSeats = [];
+    let selectedDate = '';
+    let selectedTime = '';
+
+    function generateSeats() {
+        const seatMap = document.getElementById('seat-map');
+        seatMap.innerHTML = '';
+        const rows = Math.ceil(totalSeats / 10);
+        let seatIndex = 0;
+        for (let row = 1; row <= rows; row++) {
+            for (let col = 1; col <= 10; col++) {
+                if (seatIndex >= totalSeats) break;
+                const seatId = `R${row}C${col}`;
+                const seat = document.createElement('div');
+                seat.className = 'seat';
+                seat.id = seatId;
+                seat.textContent = seatId;
+                if (availableSeats.includes(seatId)) {
+                    seat.classList.add('available');
+                    seat.addEventListener('click', () => toggleSeat(seatId));
+                } else {
+                    seat.classList.add('occupied');
+                }
+                seatMap.appendChild(seat);
+                seatIndex++;
+            }
+        }
+    }
+
+    function toggleSeat(seatId) {
+        const index = selectedSeats.indexOf(seatId);
+        const seatElement = document.getElementById(seatId);
+        if (index > -1) {
+            selectedSeats.splice(index, 1);
+            seatElement.classList.remove('selected');
+            seatElement.classList.add('available');
+        } else {
+            selectedSeats.push(seatId);
+            seatElement.classList.remove('available');
+            seatElement.classList.add('selected');
+        }
+        updateSummary();
+    }
+
+    function updateSummary() {
+        document.getElementById('summary-date').textContent = selectedDate || '-';
+        document.getElementById('summary-time').textContent = selectedTime || '-';
+        const selectedSeatsDiv = document.getElementById('selected-seats');
+        const total = selectedSeats.length * 10;
+        if (selectedSeats.length > 0) {
+            selectedSeatsDiv.innerHTML = selectedSeats.map(s => `<span class="badge badge-gold me-1">${s}</span>`).join('');
+            selectedSeatsDiv.classList.remove('text-muted');
+        } else {
+            selectedSeatsDiv.innerHTML = 'No seats selected';
+            selectedSeatsDiv.classList.add('text-muted');
+        }
+        document.getElementById('total-price').textContent = total.toFixed(2);
+        document.getElementById('book-btn').disabled = !(selectedDate && selectedTime && selectedSeats.length > 0);
+    }
+
+    document.getElementById('booking-date').addEventListener('change', (e) => {
+        const today = new Date().toISOString().split('T')[0];
+        if (e.target.value < today) {
+            alert('Please select a future date');
+            e.target.value = '';
+            return;
+        }
+        selectedDate = e.target.value;
+        updateSummary();
+    });
+
+    document.querySelectorAll('input[name="showtime"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            selectedTime = e.target.value;
+            updateSummary();
+        });
+    });
+
+    // Open payment modal instead of booking directly
+    document.getElementById('book-btn').addEventListener('click', () => {
+        if (!selectedDate || !selectedTime || selectedSeats.length === 0) {
+            // Show a nice alert instead of browser alert
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-warning alert-cinema alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3';
+            alertDiv.style.zIndex = '9999';
+            alertDiv.style.maxWidth = '500px';
+            alertDiv.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Please select date, time, and at least one seat<button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>';
+            document.body.appendChild(alertDiv);
+            setTimeout(() => alertDiv.remove(), 3000);
+            return;
+        }
+        const total = (selectedSeats.length * 10).toFixed(2);
+        document.getElementById('payment-total').textContent = '$' + total;
+        document.getElementById('pay-amount').textContent = '$' + total;
+        
+        // Show modal with animation
+        const modal = new bootstrap.Modal(document.getElementById('paymentModal'), {
+            backdrop: 'static',
+            keyboard: false
+        });
+        modal.show();
+        
+        // Focus on first input after modal is shown
+        document.getElementById('paymentModal').addEventListener('shown.bs.modal', function() {
+            document.getElementById('card-number').focus();
+        }, { once: true });
+    });
+
+    // Payment form submit: validate and call book-seats API
+    document.getElementById('payment-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payBtn = document.getElementById('pay-btn');
+        payBtn.disabled = true;
+        payBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+
+        try {
+            const response = await fetch('/api/book-seats', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    movie_id: movieId,
+                    seat_numbers: selectedSeats,
+                    date: selectedDate,
+                    time: selectedTime
+                })
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+                window.location.href = '/booking-success/' + data.booking_id;
+            } else {
+                alert(data.message || 'Booking failed. Please try again.');
+                payBtn.disabled = false;
+                payBtn.innerHTML = '<i class="bi bi-lock-fill me-2"></i> Pay <span id="pay-amount">$' + (selectedSeats.length * 10).toFixed(2) + '</span>';
+                location.reload();
+            }
+        } catch (err) {
+            console.error(err);
+            alert('An error occurred. Please try again.');
+            payBtn.disabled = false;
+            payBtn.innerHTML = '<i class="bi bi-lock-fill me-2"></i> Pay <span id="pay-amount">$' + (selectedSeats.length * 10).toFixed(2) + '</span>';
+        }
+    });
+
+    // Payment modal: when closed, reset pay button (in case they reopen)
+    document.getElementById('paymentModal').addEventListener('hidden.bs.modal', function () {
+        document.getElementById('pay-btn').disabled = false;
+        document.getElementById('pay-btn').innerHTML = '<i class="bi bi-lock-fill me-2"></i> Pay <span id="pay-amount">$' + (selectedSeats.length * 10 || 0).toFixed(2) + '</span>';
+    });
+
+    generateSeats();
+    document.getElementById('booking-date').min = new Date().toISOString().split('T')[0];
+</script>
+{% endblock %}

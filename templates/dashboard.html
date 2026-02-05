@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Movie Magic{% endblock %}
+
+{% block content %}
+<div class="row mb-5">
+    <div class="col-12">
+        <h1 class="page-title animate-in">Welcome, {{ user_name }}!</h1>
+        <p class="page-subtitle animate-in animate-in-1">Book your favorite movies in seconds</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6 animate-in animate-in-2">
+        <div class="card cinema-card h-100">
+            <div class="card-body">
+                <h3 class="card-title mb-4">
+                    <i class="bi bi-geo-alt me-2" style="color: var(--gold);"></i>Select City
+                </h3>
+                <div class="list-group list-group-cinema list-group-flush">
+                    {% if cities %}
+                        {% for city in cities %}
+                        <a href="{{ url_for('movies', city=city) }}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-building me-2"></i>{{ city }}
+                        </a>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted mb-0">No cities available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 animate-in animate-in-3">
+        <div class="card cinema-card h-100">
+            <div class="card-body">
+                <h3 class="card-title mb-4">
+                    <i class="bi bi-tags me-2" style="color: var(--gold);"></i>Browse by Genre
+                </h3>
+                <div class="list-group list-group-cinema list-group-flush">
+                    {% if genres %}
+                        {% for genre in genres %}
+                        <a href="{{ url_for('movies', genre=genre) }}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-film me-2"></i>{{ genre }}
+                        </a>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted mb-0">No genres available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4 animate-in animate-in-4">
+    <div class="col-12">
+        <div class="card cinema-card">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-search me-2" style="color: var(--gold);"></i>Browse All Movies
+                </h3>
+                <a href="{{ url_for('movies') }}" class="btn btn-cinema btn-gold">
+                    <i class="bi bi-film me-2"></i>View All Movies
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

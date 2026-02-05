@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Movies - Movie Magic{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="page-title animate-in">
+            <i class="bi bi-film me-2" style="color: var(--gold);"></i>Available Movies
+        </h1>
+        {% if city %}
+        <p class="page-subtitle animate-in animate-in-1">City: <strong class="text-gold">{{ city }}</strong></p>
+        {% endif %}
+        {% if genre %}
+        <p class="page-subtitle animate-in animate-in-1">Genre: <strong class="text-gold">{{ genre }}</strong></p>
+        {% endif %}
+        <a href="{{ url_for('dashboard') }}" class="btn btn-cinema btn-outline-gold mt-2 animate-in animate-in-2">
+            <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    {% if movies %}
+        {% for movie in movies %}
+        <div class="col-md-6 col-lg-4 animate-in" style="animation-delay: {{ loop.index0 * 0.08 }}s;">
+            <div class="card cinema-card h-100">
+                <div class="movie-poster-wrap">
+                    <img src="https://picsum.photos/seed/{{ movie.movie_id }}/400/600" alt="{{ movie.title }}" loading="lazy">
+                    <div class="poster-overlay"></div>
+                </div>
+                <div class="card-body">
+                    <h5 class="card-title mb-2">{{ movie.title }}</h5>
+                    <p class="card-text mb-2">
+                        <span class="badge badge-cinema badge-gold me-1">{{ movie.genre }}</span>
+                        <span class="badge badge-cinema badge-accent me-1">{{ movie.language }}</span>
+                        <span class="badge bg-secondary me-1">{{ movie.rating }}</span>
+                    </p>
+                    <p class="card-text text-muted small mb-2">
+                        <i class="bi bi-geo-alt me-1"></i>{{ movie.city }}
+                    </p>
+                    <p class="card-text text-muted small mb-2">
+                        <i class="bi bi-clock me-1"></i>
+                        {% for showtime in movie.showtimes %}
+                            <span class="badge bg-dark me-1">{{ showtime }}</span>
+                        {% endfor %}
+                    </p>
+                    <p class="card-text text-muted small mb-3">
+                        <i class="bi bi-people me-1"></i>{{ movie.available_seats|length }} / {{ movie.total_seats }} seats
+                    </p>
+                    <a href="{{ url_for('seats', movie_id=movie.movie_id) }}" class="btn btn-cinema btn-gold w-100">
+                        <i class="bi bi-ticket me-2"></i>Book Seats
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="col-12 animate-in">
+            <div class="alert alert-info alert-cinema">
+                <i class="bi bi-info-circle me-2"></i>No movies found. Try different filters.
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
