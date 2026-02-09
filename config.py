@@ -12,13 +12,11 @@ class Config:
     SESSION_COOKIE_SAMESITE = 'Lax'
     PERMANENT_SESSION_LIFETIME = timedelta(hours=24)
     
-    # AWS Configuration
+    # AWS Configuration (for EC2 deployment, prefer IAM role;
+    # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY are optional and mainly for local testing)
     AWS_REGION = os.environ.get('AWS_REGION') or 'us-east-1'
     AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID')
     AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY')
-    
-    # Local mode: use SQLite instead of AWS when credentials are not set
-    USE_LOCAL_MODE = not (os.environ.get('AWS_ACCESS_KEY_ID') and os.environ.get('AWS_SECRET_ACCESS_KEY'))
     
     # DynamoDB Table Names
     USERS_TABLE = 'movie_magic_users'

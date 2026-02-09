@@ -12,45 +12,38 @@ import os
 from dotenv import load_dotenv
 from config import Config
 from botocore.exceptions import ClientError
-from storage import ConditionalCheckFailedException
+import boto3
 
-# Load environment variables from .env file
+# Load environment variables from .env file (for local development).
+# On EC2, prefer using environment variables and IAM instance roles.
 load_dotenv()
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
-# Use local SQLite storage when AWS credentials are not set
-if app.config.get('USE_LOCAL_MODE'):
-    from storage import (
-        init_db,
-        LocalUsersTable,
-        LocalMoviesTable,
-        LocalBookingsTable,
-    )
-    init_db()
-    users_table = LocalUsersTable()
-    movies_table = LocalMoviesTable()
-    bookings_table = LocalBookingsTable()
-    sns_client = None
-    print("Running in LOCAL MODE (SQLite). No AWS credentials required.")
-else:
-    import boto3
+# Initialize AWS clients (DynamoDB + SNS). For EC2, rely on IAM role.
+if app.config['AWS_ACCESS_KEY_ID'] and app.config['AWS_SECRET_ACCESS_KEY']:
+    # Explicit credentials (typically for local testing)
     dynamodb = boto3.resource(
         'dynamodb',
         region_name=app.config['AWS_REGION'],
         aws_access_key_id=app.config['AWS_ACCESS_KEY_ID'],
-        aws_secret_access_key=app.config['AWS_SECRET_ACCESS_KEY']
+        aws_secret_access_key=app.config['AWS_SECRET_ACCESS_KEY'],
     )
     sns_client = boto3.client(
         'sns',
         region_name=app.config['AWS_REGION'],
         aws_access_key_id=app.config['AWS_ACCESS_KEY_ID'],
-        aws_secret_access_key=app.config['AWS_SECRET_ACCESS_KEY']
+        aws_secret_access_key=app.config['AWS_SECRET_ACCESS_KEY'],
     )
-    users_table = dynamodb.Table(app.config['USERS_TABLE'])
-    movies_table = dynamodb.Table(app.config['MOVIES_TABLE'])
-    bookings_table = dynamodb.Table(app.config['BOOKINGS_TABLE'])
+else:
+    # Use default credential chain (IAM role on EC2, env vars, etc.)
+    dynamodb = boto3.resource('dynamodb', region_name=app.config['AWS_REGION'])
+    sns_client = boto3.client('sns', region_name=app.config['AWS_REGION'])
+
+users_table = dynamodb.Table(app.config['USERS_TABLE'])
+movies_table = dynamodb.Table(app.config['MOVIES_TABLE'])
+bookings_table = dynamodb.Table(app.config['BOOKINGS_TABLE'])
 
 
 # Helper Functions
@@ -71,10 +64,12 @@ def require_login(f):
 
 
 def send_booking_email(user_email, booking_details):
-    """Send booking confirmation email via SNS (skipped in local mode)."""
+    """Send booking confirmation email via SNS."""
     try:
-        if sns_client is None or not app.config['SNS_TOPIC_ARN']:
-            print(f"[Local mode] Booking confirmation (email not sent): {booking_details['booking_id']}")
+        if not app.config['SNS_TOPIC_ARN']:
+            print(
+                f"SNS_TOPIC_ARN not configured. Skipping email for booking {booking_details['booking_id']}."
+            )
             return False
         
         subject = f"Booking Confirmation - {booking_details['movie_name']}"
@@ -357,11 +352,6 @@ def book_seats():
             'message': 'Seats booked successfully!'
         })
         
-    except ConditionalCheckFailedException:
-        return jsonify({
-            'success': False,
-            'message': 'Seats were booked by another user. Please try again.'
-        }), 409
     except ClientError as e:
         if e.response['Error']['Code'] == 'ConditionalCheckFailedException':
             return jsonify({

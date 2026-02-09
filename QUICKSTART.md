@@ -1,10 +1,12 @@
-# Quick Start Guide - Movie Magic
+# Quick Start Guide - Movie Magic (AWS Deployment)
 
-## 🚀 Run Without AWS (Local Mode)
+This project is now **AWS-first**: it always uses **DynamoDB** for data and **SNS** for email (if configured).  
+You can run it **locally against AWS** or **on EC2** (recommended) using IAM roles.
 
-You can run the app **without any AWS credentials**. It will use SQLite and seed sample movies automatically.
+---
 
-### Step 1: Install Dependencies
+## 1. Install dependencies (local or EC2)
+
 ```bash
 python -m venv venv
 # Windows:
@@ -15,88 +17,127 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Step 2: (Optional) Create .env
+---
+
+## 2. Configure AWS
+
+Create `.env` from the example:
+
 ```bash
 copy .env.example .env   # Windows
-# or: cp .env.example .env   # Linux/Mac
+# or
+cp .env.example .env     # Linux/Mac
 ```
-Leave `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` **empty** in `.env` to use **local mode**. You can leave the whole `.env` as-is from `.env.example`.
 
-### Step 3: Run the Application
-```bash
-python app.py
+Then edit `.env`:
+
+```env
+AWS_REGION=us-east-1
+
+# Option A: Local development with access keys
+AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
+AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
+
+# Option B: EC2 with IAM role (recommended)
+# Leave AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY EMPTY
+
+SECRET_KEY=your-secret-key-change-in-production
+FLASK_ENV=production
+
+# After SNS setup:
+SNS_TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:movie-magic-bookings
 ```
-You should see: `Running in LOCAL MODE (SQLite). No AWS credentials required.`
 
-Visit: **http://localhost:5000**
-
-Register, login, browse movies, and book seats. No AWS setup needed.
+On **EC2**, prefer **IAM roles**:
+- Attach a role with permissions for DynamoDB and SNS.
+- Leave `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` blank.
 
 ---
 
-## ☁️ Full Setup With AWS (Optional)
+## 3. Create DynamoDB tables
 
-Use this when you want DynamoDB and email (SNS).
-
-### Step 1–2: Same as above
-
-### Step 3: Configure AWS in .env
-Set in `.env`:
-- `AWS_ACCESS_KEY_ID=your_key`
-- `AWS_SECRET_ACCESS_KEY=your_secret`
-
-### Step 4: Set Up DynamoDB Tables
 ```bash
 python aws/dynamodb_setup.py
 # Choose 'y' when asked to seed sample movies
 ```
 
-### Step 5: Set Up SNS (Optional - for email notifications)
+This creates:
+- `movie_magic_users`
+- `movie_magic_movies`
+- `movie_magic_bookings` (+ `user-email-index` GSI)
+
+---
+
+## 4. Configure SNS for email (optional but recommended)
+
 ```bash
 python aws/sns_setup.py
-# Copy the Topic ARN to your .env as SNS_TOPIC_ARN=...
 ```
 
-### Step 6: Run the Application
+Follow the prompts to:
+1. Create the SNS topic.
+2. Subscribe your email(s).
+3. Copy the printed **Topic ARN** into `.env` as `SNS_TOPIC_ARN=...`.
+4. Confirm the subscription from your email inbox.
+
+If `SNS_TOPIC_ARN` is not set, bookings still work, but emails are skipped.
+
+---
+
+## 5. Run the application
+
+### Local (talking to AWS)
+
 ```bash
 python app.py
 ```
 
-Visit: `http://localhost:5000`
+Then open: `http://localhost:5000`
 
-## ✅ Verify Setup
+### On EC2
 
-1. **Register** a new account at `/register`
-2. **Login** with your credentials
-3. **Browse movies** from the dashboard
-4. **Book seats** for any movie
-5. **Check email** for booking confirmation (if SNS is configured)
+Use the provided script:
 
-## 🐛 Common Issues
+```bash
+chmod +x deploy_ec2.sh
+./deploy_ec2.sh
+```
 
-### "Table does not exist"
-- Run `python aws/dynamodb_setup.py` to create tables
+This script:
+- Creates a virtualenv.
+- Installs dependencies.
+- Sets up a `movie-magic` systemd service using Gunicorn.
 
-### "No module named 'boto3'"
-- Activate virtual environment: `source venv/bin/activate`
-- Install dependencies: `pip install -r requirements.txt`
-
-### "Invalid credentials"
-- Check `.env` file exists and has correct AWS credentials
-- Verify AWS credentials have DynamoDB and SNS permissions
-
-### "Email not sending"
-- Run `python aws/sns_setup.py` to set up SNS
-- Check email subscription confirmation
-- Verify `SNS_TOPIC_ARN` in `.env`
-
-## 📚 Next Steps
-
-- Read `README.md` for detailed documentation
-- Deploy to EC2 using `deploy_ec2.sh` script
-- Configure IAM roles for production
-- Set up HTTPS with AWS Certificate Manager
+Access the app via:
+- `http://EC2_PUBLIC_IP:5000` (or behind Nginx/ALB if configured).
 
 ---
 
-**Need help?** Check the full `README.md` for comprehensive documentation.
+## 6. Verify end-to-end
+
+1. Register a new user (`/register`).
+2. Login.
+3. Browse movies from the dashboard.
+4. Select seats and go through the **payment demo** step.
+5. Confirm the booking success page.
+6. Check your email (if SNS configured) for confirmation.
+
+---
+
+## 7. Troubleshooting
+
+- **DynamoDB table errors**  
+  - Ensure `aws/dynamodb_setup.py` was run successfully.  
+  - Check AWS Region in `.env` matches where tables were created.
+
+- **`NoCredentialsError` or auth issues**  
+  - For local: verify `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in `.env`.  
+  - For EC2: ensure the instance has an IAM role with DynamoDB + SNS permissions.
+
+- **Emails not sending**  
+  - Ensure `SNS_TOPIC_ARN` is set in `.env`.  
+  - Check that your email subscription is confirmed.
+
+---
+
+For deeper AWS deployment guidance (Nginx, HTTPS, scaling), see `README.md`.
