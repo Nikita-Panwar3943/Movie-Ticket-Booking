@@ -24,7 +24,7 @@ class Config:
     BOOKINGS_TABLE = 'movie_magic_bookings'
     
     # SNS Configuration
-    SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN') or ''
+    SNS_TOPIC_ARN = os.environ.get('arn:aws:sns:us-east-1:888577042471:SNStopic') or ''
     
     # Application Settings
     DEBUG = os.environ.get('FLASK_ENV') == 'development'
